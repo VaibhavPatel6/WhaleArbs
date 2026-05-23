@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Arb Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --bg-panel: #111318;
+    --bg-card: #161b22;
+    --bg-hover: #1c2230;
+    --border: rgba(255,255,255,0.07);
+    --border-accent: rgba(255,255,255,0.12);
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.12);
+    --green-glow: rgba(34,197,94,0.25);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.12);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --blue: #3b82f6;
+    --blue-dim: rgba(59,130,246,0.12);
+    --text: #e2e8f0;
+    --text-dim: #64748b;
+    --text-muted: #374151;
+    --kalshi: #7c3aed;
+    --poly: #3b82f6;
+    --kalshi-dim: rgba(124,58,237,0.2);
+    --poly-dim: rgba(59,130,246,0.2);
+    --font-sans: 'IBM Plex Sans', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --radius: 6px;
+    --radius-lg: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ─── Header ─────────────────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 15px;
+    letter-spacing: -0.3px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green-glow);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .logo-dot.scanning { animation: spin-pulse 1s linear infinite; background: var(--amber); box-shadow: 0 0 8px rgba(245,158,11,0.4); }
+  .logo-dot.error { background: var(--red); animation: none; box-shadow: none; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  @keyframes spin-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.4); } 100% { transform: scale(1); } }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .balance-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .balance-label {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .balance-label.kalshi { background: var(--kalshi-dim); color: #a78bfa; }
+  .balance-label.poly { background: var(--poly-dim); color: #93c5fd; }
+  .balance-val { color: var(--text); }
+
+  .btn {
+    padding: 6px 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-accent);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--bg-hover); color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .btn.primary {
+    background: var(--green-dim);
+    border-color: rgba(34,197,94,0.3);
+    color: var(--green);
+    font-weight: 500;
+  }
+  .btn.primary:hover { background: rgba(34,197,94,0.2); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ─── Status bar ─────────────────────────────────────────── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 10px 24px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .status-item { display: flex; align-items: center; gap: 6px; }
+  .status-badge {
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .badge-green { background: var(--green-dim); color: var(--green); }
+  .badge-amber { background: var(--amber-dim); color: var(--amber); }
+  .badge-red { background: var(--red-dim); color: var(--red); }
+  .badge-blue { background: var(--blue-dim); color: var(--blue); }
+  .badge-demo { background: var(--amber-dim); color: var(--amber); }
+
+  /* ─── Main layout ────────────────────────────────────────── */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 0;
+    height: calc(100vh - 92px);
+    overflow: hidden;
+  }
+
+  /* ─── Opportunities panel ────────────────────────────────── */
+  .opportunities-panel {
+    overflow-y: auto;
+    padding: 20px 24px;
+    border-right: 1px solid var(--border);
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+  }
+  .count-badge {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    background: var(--green-dim);
+    color: var(--green);
+    border: 1px solid rgba(34,197,94,0.2);
+  }
+
+  /* ─── Opportunity card ───────────────────────────────────── */
+  .opp-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    margin-bottom: 10px;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .opp-card:hover { border-color: var(--border-accent); background: var(--bg-hover); }
+  .opp-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+    background: var(--green);
+  }
+  .opp-card.low::before { background: var(--amber); }
+  .opp-card.new {
+    animation: flash-in 0.4s ease-out;
+    border-color: rgba(34,197,94,0.3);
+  }
+  @keyframes flash-in {
+    0% { background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.4); }
+    100% { background: var(--bg-card); border-color: var(--border); }
+  }
+
+  .opp-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .opp-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.4;
+    flex: 1;
+  }
+  .profit-badge {
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .profit-high { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+  .profit-mid { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+
+  .opp-legs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .leg {
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+  }
+  .leg-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .leg-platform {
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .leg.yes .leg-platform { color: var(--kalshi); }
+  .leg.no .leg-platform { color: var(--poly); }
+  .leg.yes.poly .leg-platform { color: var(--poly); }
+  .leg.no.kalshi .leg-platform { color: var(--kalshi); }
+  .leg-action {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  .leg.yes .leg-action { background: rgba(34,197,94,0.15); color: var(--green); }
+  .leg.no .leg-action { background: rgba(239,68,68,0.15); color: var(--red); }
+  .leg-price {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .leg-sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+  .opp-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .meta-group { display: flex; align-items: center; gap: 12px; }
+  .meta-item {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .meta-item span { color: var(--text); }
+  .opp-actions { display: flex; gap: 6px; }
+
+  .link-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-accent);
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+  .link-btn:hover { background: var(--bg-hover); color: var(--text); }
+  .link-btn.kalshi-link:hover { border-color: rgba(124,58,237,0.4); color: #a78bfa; }
+  .link-btn.poly-link:hover { border-color: rgba(59,130,246,0.4); color: #93c5fd; }
+
+  .execute-btn {
+    padding: 5px 14px;
+    border-radius: var(--radius);
+    border: 1px solid rgba(34,197,94,0.3);
+    background: var(--green-dim);
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 500;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .execute-btn:hover { background: rgba(34,197,94,0.2); border-color: rgba(34,197,94,0.5); }
+  .execute-btn.executing {
+    opacity: 0.7;
+    cursor: not-allowed;
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .execute-btn.dry {
+    border-color: rgba(245,158,11,0.3);
+    background: var(--amber-dim);
+    color: var(--amber);
+  }
+
+  /* ─── Empty state ────────────────────────────────────────── */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 40px;
+    text-align: center;
+    color: var(--text-dim);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 16px; opacity: 0.4; }
+  .empty-title { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 8px; }
+  .empty-sub { font-size: 13px; color: var(--text-dim); line-height: 1.6; }
+
+  /* ─── Sidebar ────────────────────────────────────────────── */
+  .sidebar {
+    overflow-y: auto;
+    padding: 20px;
+    background: var(--bg-panel);
+  }
+  .sidebar-section { margin-bottom: 24px; }
+  .sidebar-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+  }
+  .stat-label { font-size: 10px; color: var(--text-dim); margin-bottom: 4px; font-family: var(--font-mono); }
+  .stat-val {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .stat-val.green { color: var(--green); }
+  .stat-val.amber { color: var(--amber); }
+
+  /* ─── History list ───────────────────────────────────────── */
+  .history-item {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+  .history-title { color: var(--text); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+  .history-profit { font-family: var(--font-mono); font-size: 12px; }
+  .history-profit.success { color: var(--green); }
+  .history-profit.fail { color: var(--red); }
+  .history-meta { color: var(--text-dim); font-size: 11px; font-family: var(--font-mono); }
+
+  /* ─── Notification permission ────────────────────────────── */
+  .notif-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--blue-dim);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    font-size: 12px;
+    color: #93c5fd;
+  }
+  .notif-banner.hidden { display: none; }
+
+  /* ─── Config section ─────────────────────────────────────── */
+  .config-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .config-row:last-child { border-bottom: none; }
+  .config-val { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+
+  /* ─── Scrollbar ──────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 2px; }
+
+  /* ─── Toast ──────────────────────────────────────────────── */
+  #toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: var(--font-mono);
+    background: var(--bg-card);
+    border: 1px solid var(--border-accent);
+    color: var(--text);
+    animation: slide-in 0.2s ease-out;
+    pointer-events: auto;
+    max-width: 340px;
+  }
+  .toast.success { border-color: rgba(34,197,94,0.3); color: var(--green); }
+  .toast.error { border-color: rgba(239,68,68,0.3); color: var(--red); }
+  .toast.info { border-color: rgba(59,130,246,0.3); color: #93c5fd; }
+  @keyframes slide-in { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot" id="status-dot"></div>
+    ARB TERMINAL
+  </div>
+  <div class="header-right">
+    <div class="balance-chip">
+      <span class="balance-label kalshi">Kalshi</span>
+      <span class="balance-val" id="kalshi-balance">—</span>
+    </div>
+    <div class="balance-chip">
+      <span class="balance-label poly">Poly</span>
+      <span class="balance-val" id="poly-balance">—</span>
+    </div>
+    <button class="btn" id="notif-btn" onclick="requestNotifications()">Enable Alerts</button>
+    <button class="btn primary" id="scan-btn" onclick="triggerScan()">↻ Scan Now</button>
+  </div>
+</header>
+
+<div class="status-bar">
+  <div class="status-item">
+    <span class="status-badge badge-green" id="status-badge">CONNECTED</span>
+  </div>
+  <div class="status-item">
+    <span>scans</span>
+    <span id="scan-count" style="color: var(--text);">0</span>
+  </div>
+  <div class="status-item">
+    <span>last scan</span>
+    <span id="last-scan" style="color: var(--text);">—</span>
+  </div>
+  <div class="status-item">
+    <span>opportunities</span>
+    <span id="opp-count" style="color: var(--green);">0</span>
+  </div>
+  <div class="status-item" id="demo-badge" style="display:none;">
+    <span class="status-badge badge-demo">DEMO MODE</span>
+  </div>
+  <div class="status-item" id="dry-run-badge" style="display:none;">
+    <span class="status-badge badge-amber">DRY RUN</span>
+  </div>
+</div>
+
+<main>
+  <div class="opportunities-panel">
+    <div id="notif-banner" class="notif-banner">
+      <span>🔔 Enable browser notifications to be alerted when new arbitrage opportunities appear.</span>
+      <button class="btn" onclick="requestNotifications()" style="flex-shrink:0;">Enable</button>
+      <button class="btn" onclick="document.getElementById('notif-banner').classList.add('hidden')" style="flex-shrink:0;">✕</button>
+    </div>
+
+    <div class="panel-header">
+      <div class="panel-title">Live Opportunities</div>
+      <div class="count-badge" id="count-badge">0 arbs</div>
+    </div>
+
+    <div id="opportunities-list">
+      <div class="empty-state">
+        <div class="empty-icon">⌛</div>
+        <div class="empty-title">Connecting to scanner...</div>
+        <div class="empty-sub">Waiting for the backend to connect.<br/>Make sure main.py is running.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-title">Performance</div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Trades</div>
+          <div class="stat-val" id="stat-trades">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Winning</div>
+          <div class="stat-val green" id="stat-wins">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total P&L</div>
+          <div class="stat-val green" id="stat-pnl">$0.00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Best Arb</div>
+          <div class="stat-val amber" id="stat-best">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">Config</div>
+      <div class="config-row">
+        <span>Scan interval</span>
+        <span class="config-val" id="cfg-interval">30s</span>
+      </div>
+      <div class="config-row">
+        <span>Min profit</span>
+        <span class="config-val">1.5%</span>
+      </div>
+      <div class="config-row">
+        <span>Max position</span>
+        <span class="config-val">$200</span>
+      </div>
+      <div class="config-row">
+        <span>Execution</span>
+        <span class="config-val" id="cfg-exec" style="color: var(--amber);">DRY RUN</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">Recent Executions</div>
+      <div id="history-list">
+        <div style="color: var(--text-dim); font-size: 12px; padding: 8px 0;">No executions yet.</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast-container"></div>
+
+<script>
+const WS_URL = 'ws://localhost:8000/ws';
+const API_URL = 'http://localhost:8000';
+let ws = null;
+let currentOpps = [];
+let seenOppIds = new Set();
+let execHistory = [];
+let stats = { trades: 0, wins: 0, pnl: 0, best: null };
+let dryRun = true;
+
+function connect() {
+  updateStatus('connecting');
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    updateStatus('connected');
+    toast('Connected to arb scanner', 'success');
+  };
+
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    handleMessage(msg);
+  };
+
+  ws.onerror = () => {
+    updateStatus('error');
+  };
+
+  ws.onclose = () => {
+    updateStatus('disconnected');
+    toast('Connection lost. Reconnecting in 5s...', 'error');
+    setTimeout(connect, 5000);
+  };
+}
+
+function handleMessage(msg) {
+  if (msg.type === 'connected' || msg.type === 'scan_complete') {
+    currentOpps = msg.opportunities || [];
+    renderOpportunities(currentOpps, msg.type === 'scan_complete');
+    updateStatusBar(msg);
+
+    if (msg.type === 'scan_complete') {
+      const newOpps = currentOpps.filter(o => !seenOppIds.has(o.id));
+      if (newOpps.length > 0) {
+        newOpps.forEach(o => seenOppIds.add(o.id));
+        notifyNewOpps(newOpps);
+      } else {
+        currentOpps.forEach(o => seenOppIds.add(o.id));
+      }
+    }
+
+    if (msg.demo_mode) document.getElementById('demo-badge').style.display = 'flex';
+    if (msg.dry_run) {
+      document.getElementById('dry-run-badge').style.display = 'flex';
+      document.getElementById('cfg-exec').textContent = 'DRY RUN';
+      document.getElementById('cfg-exec').style.color = 'var(--amber)';
+    } else {
+      document.getElementById('cfg-exec').textContent = 'LIVE';
+      document.getElementById('cfg-exec').style.color = 'var(--green)';
+    }
+    dryRun = msg.dry_run;
+  }
+
+  if (msg.type === 'execution_result') {
+    handleExecutionResult(msg.result);
+  }
+
+  if (msg.type === 'error') {
+    toast(`Scanner error: ${msg.message}`, 'error');
+    updateStatus('error');
+  }
+}
+
+function updateStatusBar(msg) {
+  document.getElementById('scan-count').textContent = msg.scan_count || 0;
+  document.getElementById('opp-count').textContent = (msg.opportunities || []).length;
+  if (msg.last_scan) {
+    const d = new Date(msg.last_scan * 1000);
+    document.getElementById('last-scan').textContent = d.toLocaleTimeString();
+  }
+  if (msg.kalshi_balance != null) {
+    document.getElementById('kalshi-balance').textContent = '$' + msg.kalshi_balance.toFixed(2);
+  }
+  if (msg.poly_balance != null) {
+    document.getElementById('poly-balance').textContent = '$' + msg.poly_balance.toFixed(2);
+  }
+}
+
+function renderOpportunities(opps, isNew = false) {
+  const list = document.getElementById('opportunities-list');
+  const badge = document.getElementById('count-badge');
+  badge.textContent = opps.length + ' arb' + (opps.length !== 1 ? 's' : '');
+
+  if (opps.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-title">No arbitrage found</div>
+        <div class="empty-sub">Scanner is active. Opportunities will appear here<br/>when price inefficiencies are detected.</div>
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = opps.map((opp, i) => {
+    const isHigh = opp.net_profit_pct >= 3;
+    const isNewOpp = isNew && !seenOppIds.has(opp.id);
+    const cardClass = `opp-card ${isHigh ? '' : 'low'} ${isNewOpp ? 'new' : ''}`;
+    const profitClass = isHigh ? 'profit-high' : 'profit-mid';
+    const yesLegClass = `leg yes ${opp.yes_platform}`;
+    const noLegClass = `leg no ${opp.no_platform}`;
+
+    return `
+    <div class="${cardClass}" id="card-${opp.id}">
+      <div class="opp-top">
+        <div class="opp-title">${escapeHtml(opp.title)}</div>
+        <div class="profit-badge ${profitClass}">+${opp.net_profit_pct.toFixed(2)}%</div>
+      </div>
+      <div class="opp-legs">
+        <div class="${yesLegClass}">
+          <div class="leg-header">
+            <span class="leg-platform">${opp.yes_platform}</span>
+            <span class="leg-action">BUY YES</span>
+          </div>
+          <div class="leg-price">${(opp.yes_ask * 100).toFixed(1)}¢</div>
+          <div class="leg-sub">${opp.yes_market_id}</div>
+        </div>
+        <div class="${noLegClass}">
+          <div class="leg-header">
+            <span class="leg-platform">${opp.no_platform}</span>
+            <span class="leg-action">BUY NO</span>
+          </div>
+          <div class="leg-price">${(opp.no_ask * 100).toFixed(1)}¢</div>
+          <div class="leg-sub">${opp.no_market_id}</div>
+        </div>
+      </div>
+      <div class="opp-meta">
+        <div class="meta-group">
+          <div class="meta-item">cost <span>${(opp.total_cost * 100).toFixed(1)}¢</span></div>
+          <div class="meta-item">gross <span>${opp.gross_profit_pct.toFixed(2)}%</span></div>
+          <div class="meta-item">match <span>${(opp.similarity_score * 100).toFixed(0)}%</span></div>
+        </div>
+        <div class="opp-actions">
+          <a class="link-btn kalshi-link" href="${opp.yes_url}" target="_blank" title="Open ${opp.yes_platform}">
+            ${opp.yes_platform === 'kalshi' ? 'K' : 'P'} ↗
+          </a>
+          <a class="link-btn poly-link" href="${opp.no_url}" target="_blank" title="Open ${opp.no_platform}">
+            ${opp.no_platform === 'kalshi' ? 'K' : 'P'} ↗
+          </a>
+          <button class="execute-btn ${dryRun ? 'dry' : ''}" id="exec-${opp.id}" onclick="executeArb('${opp.id}')">
+            ${dryRun ? 'TEST' : 'EXECUTE'}
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function executeArb(oppId) {
+  const btn = document.getElementById(`exec-${oppId}`);
+  if (!btn || btn.classList.contains('executing')) return;
+
+  btn.classList.add('executing');
+  btn.textContent = 'EXECUTING...';
+
+  try {
+    const resp = await fetch(`${API_URL}/api/execute/${oppId}`, { method: 'POST' });
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.detail || 'Execution failed');
+    }
+    toast(`Execution initiated for ${oppId.slice(0,16)}...`, 'info');
+  } catch (err) {
+    toast(`Execution failed: ${err.message}`, 'error');
+    btn.classList.remove('executing');
+    btn.textContent = dryRun ? 'TEST' : 'EXECUTE';
+  }
+}
+
+function handleExecutionResult(result) {
+  const btn = document.getElementById(`exec-${result.opportunity_id}`);
+  if (btn) {
+    btn.classList.remove('executing');
+    btn.textContent = result.success ? '✓ DONE' : '✗ FAIL';
+    btn.style.color = result.success ? 'var(--green)' : 'var(--red)';
+    setTimeout(() => {
+      btn.textContent = dryRun ? 'TEST' : 'EXECUTE';
+      btn.style.color = '';
+    }, 4000);
+  }
+
+  if (result.success) {
+    stats.trades++;
+    stats.wins++;
+    const profit = (result.actual_profit_pct || 0) * 100;
+    stats.pnl += profit;
+    if (!stats.best || profit > stats.best) stats.best = profit;
+    toast(`Trade complete! Est. profit: ${profit.toFixed(2)}%`, 'success');
+  } else {
+    stats.trades++;
+    toast(`Execution failed: ${result.error || 'Unknown error'}`, 'error');
+  }
+
+  updateStats();
+  addHistoryItem(result);
+}
+
+function updateStats() {
+  document.getElementById('stat-trades').textContent = stats.trades;
+  document.getElementById('stat-wins').textContent = stats.wins;
+  document.getElementById('stat-pnl').textContent = '$' + stats.pnl.toFixed(2);
+  document.getElementById('stat-best').textContent = stats.best ? stats.best.toFixed(2) + '%' : '—';
+}
+
+function addHistoryItem(result) {
+  const list = document.getElementById('history-list');
+  const opp = result.opportunity || {};
+  const profit = result.actual_profit_pct ? (result.actual_profit_pct * 100).toFixed(2) + '%' : '—';
+  const time = new Date().toLocaleTimeString();
+
+  const el = document.createElement('div');
+  el.className = 'history-item';
+  el.innerHTML = `
+    <div class="history-row">
+      <span class="history-title">${escapeHtml(opp.title || result.opportunity_id)}</span>
+      <span class="history-profit ${result.success ? 'success' : 'fail'}">${result.success ? '+' + profit : 'FAIL'}</span>
+    </div>
+    <div class="history-meta">${time} · ${result.success ? 'filled' : result.error || 'error'}</div>
+  `;
+
+  if (list.querySelector('[style*="No executions"]')) list.innerHTML = '';
+  list.prepend(el);
+}
+
+// ─── Notifications ───────────────────────────────────────────
+
+function requestNotifications() {
+  if (!('Notification' in window)) return toast('Notifications not supported', 'error');
+  Notification.requestPermission().then(perm => {
+    if (perm === 'granted') {
+      document.getElementById('notif-banner').classList.add('hidden');
+      document.getElementById('notif-btn').textContent = '🔔 Alerts On';
+      toast('Browser notifications enabled', 'success');
+    }
+  });
+}
+
+function notifyNewOpps(opps) {
+  if (!opps.length) return;
+  const best = opps[0];
+  if (Notification.permission === 'granted') {
+    new Notification(`🎯 ${opps.length} arb found — +${best.net_profit_pct.toFixed(2)}%`, {
+      body: best.title + `\nBuy YES on ${best.yes_platform} @ ${(best.yes_ask*100).toFixed(1)}¢, NO on ${best.no_platform} @ ${(best.no_ask*100).toFixed(1)}¢`,
+      icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text y="28" font-size="28">📈</text></svg>',
+    });
+  }
+  toast(`${opps.length} new arb${opps.length > 1 ? 's' : ''}! Best: +${best.net_profit_pct.toFixed(2)}%`, 'success');
+}
+
+// ─── Status ──────────────────────────────────────────────────
+
+function updateStatus(s) {
+  const dot = document.getElementById('status-dot');
+  const badge = document.getElementById('status-badge');
+  dot.className = 'logo-dot';
+  if (s === 'connecting') { dot.classList.add('scanning'); badge.textContent = 'CONNECTING'; badge.className = 'status-badge badge-amber'; }
+  else if (s === 'connected') { badge.textContent = 'LIVE'; badge.className = 'status-badge badge-green'; }
+  else if (s === 'error') { dot.classList.add('error'); badge.textContent = 'ERROR'; badge.className = 'status-badge badge-red'; }
+  else if (s === 'disconnected') { dot.classList.add('error'); badge.textContent = 'DISCONNECTED'; badge.className = 'status-badge badge-red'; }
+}
+
+function triggerScan() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'request_scan' }));
+    toast('Manual scan triggered', 'info');
+  }
+}
+
+// ─── Toast ───────────────────────────────────────────────────
+
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+function escapeHtml(str) {
+  return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Init
+if (Notification.permission === 'granted') {
+  document.getElementById('notif-banner').classList.add('hidden');
+  document.getElementById('notif-btn').textContent = '🔔 Alerts On';
+}
+connect();
+</script>
+</body>
+</html>

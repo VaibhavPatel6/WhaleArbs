@@ -1,0 +1,11 @@
+# Secrets
+env
+*.pem
+derive_key.py
+derive_polymarket_keys.py
+debug_apis.py
+
+# Python
+__pycache__/
+*.pyc
+.venv/
