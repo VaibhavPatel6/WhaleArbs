@@ -34,11 +34,11 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 MIN_PROFIT_THRESHOLD = 0.015   # 1.5% minimum profit after fees
-SIMILARITY_THRESHOLD = 0.60    # fuzzy match score for market pairing
+SIMILARITY_THRESHOLD = 0.57    # fuzzy match score for market pairing
 KALSHI_FEE = 0.007             # ~0.7% taker fee
 POLYMARKET_FEE = 0.02          # ~2% taker fee (varies)
 TOTAL_FEE_ESTIMATE = KALSHI_FEE + POLYMARKET_FEE
-MIN_PRICE = 0.03               # ignore any leg priced below 3¢ (illiquid/stale)
+MIN_PRICE = 0.02               # ignore any leg priced below 2¢ (illiquid/stale)
 
 
 # ─── Data Models ────────────────────────────────────────────────────────────────

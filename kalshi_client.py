@@ -150,41 +150,49 @@ class KalshiClient:
     def get_orderbook(self, ticker: str, depth: int = 10) -> dict:
         """
         Get the orderbook for a market.
-        Returns bids/asks for YES side. Prices are in cents (0–100).
+        Handles both legacy 'orderbook' format (cents, integer qty)
+        and the newer 'orderbook_fp' format (decimal dollars, dollar qty).
         """
         data = self._get(f"/markets/{ticker}/orderbook", params={"depth": depth})
-        ob = data.get("orderbook", {})
-        # Convert cents → decimal probability
-        yes_bids = [(p / 100, q) for p, q in (ob.get("yes", []) or [])]
-        yes_asks = [(p / 100, q) for p, q in (ob.get("no", []) or [])]  # NO bids = YES asks implied
+
+        if "orderbook_fp" in data:
+            ob = data["orderbook_fp"]
+            # In orderbook_fp the field names are inverted vs. the legacy format:
+            #   no_dollars  = YES bids (buy YES orders), ascending → best bid is last
+            #   yes_dollars = NO bids (buy NO orders),  ascending → best bid is last
+            raw_yes = [(float(p), float(q)) for p, q in (ob.get("no_dollars") or [])]
+            raw_no  = [(float(p), float(q)) for p, q in (ob.get("yes_dollars") or [])]
+        else:
+            ob = data.get("orderbook", {})
+            raw_yes = [(p / 100, q) for p, q in (ob.get("yes") or [])]
+            raw_no  = [(p / 100, q) for p, q in (ob.get("no") or [])]
+
         return {
             "ticker": ticker,
-            "yes_bids": yes_bids,   # [(price, qty), ...] descending price
-            "yes_asks": yes_asks,   # implied from NO side
-            "raw": ob,
+            "yes_bids": raw_yes,   # [(price, qty), ...] ascending → last = best
+            "no_bids":  raw_no,
+            "raw": data,
         }
 
     def get_best_prices(self, ticker: str) -> dict:
-        """Return best bid/ask for YES and NO as decimals."""
-        data = self._get(f"/markets/{ticker}/orderbook", params={"depth": 1})
-        ob = data.get("orderbook", {})
+        """Return best bid/ask for YES and NO as decimals (0–1)."""
+        ob = self.get_orderbook(ticker, depth=10)
+        yes_bids = ob["yes_bids"]
+        no_bids  = ob["no_bids"]
 
-        yes_bids = ob.get("yes", [])
-        no_bids = ob.get("no", [])
+        best_yes_bid = yes_bids[-1][0] if yes_bids else None
+        best_no_bid  = no_bids[-1][0]  if no_bids  else None
 
-        best_yes_bid = yes_bids[0][0] / 100 if yes_bids else None
-        best_no_bid = no_bids[0][0] / 100 if no_bids else None
-
-        # Best ask for YES ≈ (1 - best NO bid) because YES+NO=1
-        best_yes_ask = (1 - best_no_bid) if best_no_bid is not None else None
-        best_no_ask = (1 - best_yes_bid) if best_yes_bid is not None else None
+        # YES ask = 1 − best NO bid (and vice versa) because YES + NO = $1 payout
+        best_yes_ask = (1.0 - best_no_bid)  if best_no_bid  is not None else None
+        best_no_ask  = (1.0 - best_yes_bid) if best_yes_bid is not None else None
 
         return {
-            "ticker": ticker,
-            "yes_bid": best_yes_bid,
-            "yes_ask": best_yes_ask,
-            "no_bid": best_no_bid,
-            "no_ask": best_no_ask,
+            "ticker":   ticker,
+            "yes_bid":  best_yes_bid,
+            "yes_ask":  best_yes_ask,
+            "no_bid":   best_no_bid,
+            "no_ask":   best_no_ask,
         }
 
     # ─── Portfolio ───────────────────────────────────────────────────────────────
