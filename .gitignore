@@ -1,5 +1,8 @@
 # Secrets
 env
+.env
+.env.*
+!.env.example
 *.pem
 derive_key.py
 derive_polymarket_keys.py
